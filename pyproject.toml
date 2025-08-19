@@ -1,0 +1,24 @@
+[project]
+name = "inboxai"
+version = "0.1.0"
+description = "AI-powered Gmail inbox organizer using LangGraph and LangChain"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ipykernel>=6.29.5",
+    "langchain[google-genai]>=0.3.26",
+    "langgraph>=0.4.10",
+    "python-dotenv>=1.1.1",
+    "google-api-python-client>=2.161.0",
+    "google-auth-oauthlib>=1.2.1",
+    "google-auth-httplib2>=0.2.0",
+    "pydantic>=2.7.0",
+    "typing-extensions>=4.12.0",
+    "mcp>=1.10.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "pytest-mock>=3.14.1",
+]
