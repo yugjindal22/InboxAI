@@ -19,23 +19,24 @@ help:
 	@echo "  docs         - Generate documentation"
 
 install:
-	pip install -e .
+	uv sync
 
 install-dev:
-	pip install -e ".[dev]"
+	uv sync --dev
 
 test:
-	cd src && python -m pytest ../tests/ -v
+	uv run pytest tests/ -v
 
 test-cov:
-	cd src && python -m pytest ../tests/ --cov=. --cov-report=html --cov-report=term
+	uv run pytest tests/ --cov=src --cov-report=html --cov-report=term
 
 lint:
-	flake8 src/ tests/
-	black --check src/ tests/
+	uv run flake8 src/ tests/
+	uv run black --check src/ tests/
+	uv run mypy src/
 
 format:
-	black src/ tests/
+	uv run black src/ tests/
 
 clean:
 	find . -type f -name "*.pyc" -delete
@@ -48,16 +49,19 @@ clean:
 	rm -rf .pytest_cache/
 
 run:
-	cd src && python main.py
+	uv run inboxai
 
 run-24h:
-	cd src && python main.py --time 24h
+	uv run inboxai --time 24h
 
 run-7d:
-	cd src && python main.py --time 7d
+	uv run inboxai --time 7d
 
 run-interactive:
-	cd src && python main.py --interactive
+	uv run inboxai --interactive
+
+mcp-server:
+	uv run inboxai-mcp
 
 setup-gmail:
 	@echo "Gmail API Setup Instructions:"

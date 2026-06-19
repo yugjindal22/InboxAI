@@ -100,6 +100,11 @@ dev_settings.py
 *.sqlite
 *.sqlite3
 
+# Local runtime data (SQLite send-log, send queue, etc.)
+# Keep the directory + its README, ignore everything else inside it.
+data/*
+!data/README.md
+
 # Email exports
 exports/
 email_data/

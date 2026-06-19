@@ -1,7 +1,11 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "inboxai"
-version = "0.1.0"
-description = "AI-powered Gmail inbox organizer using LangGraph and LangChain"
+version = "0.2.0"
+description = "Email engine for automated job/internship applications, built on LangGraph + Gemini + Gmail."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -17,8 +21,49 @@ dependencies = [
     "mcp>=1.10.0",
 ]
 
+[project.scripts]
+inboxai = "inboxai.main:main"
+inboxai-mcp = "inboxai.mcp_server:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.4.1",
     "pytest-mock>=3.14.1",
+    "pytest-cov>=5.0.0",
+    "black>=24.0.0",
+    "flake8>=7.0.0",
+    "mypy>=1.10.0",
 ]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["inboxai*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = false
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+# LLM/graph glue is dynamically typed; keep mypy pragmatic rather than absolutist.
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Put the repo root on sys.path so `tests` is importable as a namespace
+# package (needed for `from tests.conftest import ...` under `uv run pytest`).
+pythonpath = ["."]
+addopts = "-v"
+filterwarnings = ["ignore::DeprecationWarning"]
