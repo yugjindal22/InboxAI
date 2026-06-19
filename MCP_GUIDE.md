@@ -1,219 +1,231 @@
 # 🔌 InboxAI MCP Server
 
-The Model Context Protocol (MCP) server provides AI assistants with access to InboxAI's email management capabilities.
+The Model Context Protocol (MCP) server exposes InboxAI's email engine to AI
+assistants (Claude Desktop / Cowork). It now covers the full automated
+job-application workflow: compose & send applications with attachments, track
+every send, dedup, throttle, classify replies, and follow up — all with a
+`dry_run` safety switch and drafts-first defaults.
 
 ## 🚀 Quick Start
 
-### Start the MCP Server
+### Start the MCP server
 
 ```bash
-# From the InboxAI project root
-uv run python src/mcp_server.py
+# From the InboxAI project root (console script installed by `uv sync`)
+uv run inboxai-mcp
 ```
 
-The server will start and be available for MCP client connections.
-
-### Use with Claude Desktop
-
-Add this to your Claude Desktop MCP configuration:
+### Use with Claude Desktop / Cowork
 
 ```json
 {
   "mcpServers": {
     "inboxai": {
       "command": "uv",
-      "args": ["run", "python", "/path/to/InboxAI/src/mcp_server.py"],
+      "args": ["run", "inboxai-mcp"],
       "cwd": "/path/to/InboxAI"
     }
   }
 }
 ```
 
-## 🛠️ Available Tools
+> **Scope upgrade / re-auth:** InboxAI now requests the `gmail.compose` scope in
+> addition to read/send/modify. The first run after upgrading detects that your
+> existing `token.json` lacks the new scope and automatically reopens the OAuth
+> consent flow. Approve once; the refreshed token is reused.
 
-### 1. `summarise_emails_mcp`
+## 🧭 The rollout: batch-review → auto
 
-**Purpose**: Fetch and categorize emails with AI-powered summaries
+InboxAI is **SAFE by default** — composing an application produces a *draft* you
+approve, not an immediate send.
 
-**Parameters**:
+- **Batch-review mode (recommended):** `create_draft` → you review in Gmail →
+  `send_draft`. Nothing leaves your account until you approve it.
+- **Auto mode:** `send_email` sends immediately (still logged & deduped).
+- **Throttled auto mode:** `enqueue_send` queues with randomized spacing; an
+  external scheduler calls `process_due_sends` to release them within your rate
+  limit and send window — never bursts.
 
-- `time_window` (string, default: "24h"): Time window to fetch emails from
-  - Examples: "24h", "7d", "12h", "3d"
+Every send-capable tool accepts `dry_run=true` to render the full message
+(headers, body, signature, attachment list) **without sending or logging**.
 
-**Returns**: Formatted markdown string with email summaries by category
+## 🛠️ Tools
 
-**Example**:
+### Reading & replying (original 4 — unchanged)
 
+#### `summarise_emails_mcp(time_window="24h")`
+Fetch, classify, and summarize unread primary-inbox emails.
 ```python
-result = summarise_emails_mcp("24h")
-# Returns categorized email summaries
+summarise_emails_mcp("7d")
 ```
 
-### 2. `reply_to_email_mcp`
-
-**Purpose**: Send intelligent replies to emails
-
-**Parameters**:
-
-- `email_id` (string): ID of the email to reply to
-- `reply_text` (string, optional): Custom reply text
-- `auto_generate` (boolean, default: False): Auto-generate reply using AI
-- `tone` (string, default: "professional"): Tone for auto-generated replies
-  - Options: "professional", "casual", "friendly", "formal"
-
-**Returns**: Success message or error description
-
-**Examples**:
-
+#### `reply_to_email_mcp(email_id, reply_text="", auto_generate=False, tone="professional")`
+Reply to an email. Auto-generated replies are now **grounded in the real
+message body** fetched from Gmail.
 ```python
-# Send custom reply
-reply_to_email_mcp("email_123", "Thank you for your message!")
-
-# Auto-generate professional reply
-reply_to_email_mcp("email_123", auto_generate=True, tone="professional")
-
-# Auto-generate casual reply
-reply_to_email_mcp("email_123", auto_generate=True, tone="casual")
+reply_to_email_mcp("msg_123", auto_generate=True, tone="friendly")
 ```
 
-### 3. `get_email_suggestions`
+#### `get_email_suggestions(email_id, num_suggestions=3)`
+Generate multiple tone variants of a reply (fetches the original once).
 
-**Purpose**: Generate multiple reply suggestions for an email
-
-**Parameters**:
-
-- `email_id` (string): ID of the email to generate suggestions for
-- `num_suggestions` (integer, default: 3): Number of reply options to generate
-
-**Returns**: Formatted string with multiple reply suggestions
-
-**Example**:
-
-```python
-suggestions = get_email_suggestions("email_123", 3)
-# Returns 3 different reply options with different tones
-```
-
-### 4. `process_inbox_full`
-
-**Purpose**: Run the complete InboxAI workflow using LangGraph
-
-**Parameters**:
-
-- `time_window` (string, default: "24h"): Time window to process emails from
-
-**Returns**: Complete formatted email processing results
-
-**Example**:
-
-```python
-result = process_inbox_full("7d")
-# Returns full inbox analysis with categories and summaries
-```
-
-## 🔧 Integration Examples
-
-### Claude Desktop Usage
-
-Once configured, you can use these commands in Claude Desktop:
-
-```
-Please summarize my emails from the last 24 hours using InboxAI.
-```
-
-```
-Reply to email ID email_123 with a professional tone saying I'll review the proposal.
-```
-
-```
-Generate 3 different reply suggestions for email email_456.
-```
-
-### Custom AI Assistant Integration
-
-```python
-from mcp_server import mcp
-
-# Your AI assistant can call these tools directly
-async def handle_email_request(time_window="24h"):
-    # Get email summaries
-    summaries = await mcp.call_tool("summarise_emails_mcp", {"time_window": time_window})
-
-    # Process the results
-    return summaries
-```
-
-## 📋 Requirements
-
-### Environment Setup
-
-Ensure you have these configured:
-
-1. **Gmail API Credentials**: `credentials.json` in project root
-2. **Google AI API Key**: Set in `.env` file as `GOOGLE_API_KEY`
-3. **Dependencies**: Install with `uv add mcp`
-
-### Dependencies
-
-The MCP server requires:
-
-- `mcp>=1.10.0` - Model Context Protocol
-- `langchain[google-genai]>=0.3.26` - AI integration
-- `langgraph>=0.4.10` - Workflow orchestration
-- `google-api-python-client>=2.161.0` - Gmail API
-
-## 🔒 Security
-
-- All email processing happens locally
-- Only classification/summarization uses external AI API (Google Gemini)
-- OAuth credentials are stored securely
-- No email content is stored permanently
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-**"Import mcp.server.fastmcp could not be resolved"**
-
-```bash
-uv add mcp
-```
-
-**"API key not valid"**
-
-- Check your `GOOGLE_API_KEY` in `.env`
-- Ensure you're using a Google AI Studio API key
-
-**"Credentials file not found"**
-
-- Place `credentials.json` in the project root
-- Ensure Gmail API is enabled in Google Cloud Console
-
-**MCP Server Not Starting**
-
-```bash
-# Check if the server script runs
-uv run python src/mcp_server.py
-
-# Check dependencies
-uv sync
-```
-
-### Debug Mode
-
-Enable verbose logging:
-
-```bash
-export LOG_LEVEL=DEBUG
-uv run python src/mcp_server.py
-```
-
-## 🔗 Related Documentation
-
-- [Main README](../README.md) - Full project documentation
-- [Setup Guide](../SETUP.md) - Installation instructions
-- [MCP Official Docs](https://modelcontextprotocol.io/) - MCP specification
+#### `process_inbox_full(time_window="24h")`
+Run the full LangGraph workflow. (`time_window` is now honored correctly.)
 
 ---
 
-**Note**: The MCP server provides a bridge between AI assistants and InboxAI's email management capabilities, enabling intelligent email processing through natural language commands.
+### Sending core
+
+#### `send_email(to, subject, body_text, cc=[], bcc=[], body_html=None, attachments=[], company="", role="", template_id="", add_signature=True, dry_run=False, force=False)`
+Compose and **send** a brand-new email with attachments. Records the send in the
+tracker and blocks duplicates (same company+role or recipient) unless `force=True`.
+```python
+# Dry run first
+send_email(
+    to=["careers@acme.com"],
+    subject="Application - Backend Intern",
+    body_text="Hi Acme team, ...",
+    attachments=["/Users/yug/resume.pdf"],
+    company="Acme", role="Backend Intern",
+    dry_run=True,
+)
+# Then for real
+send_email(to=["careers@acme.com"], subject="Application - Backend Intern",
+           body_text="Hi Acme team, ...", attachments=["/Users/yug/resume.pdf"],
+           company="Acme", role="Backend Intern")
+```
+
+#### `create_draft(... same params ...)`
+Same as `send_email` but saves a Gmail **draft** (the safe batch-review path).
+Returns `draft_id` + `send_log_id`.
+
+#### `send_draft(draft_id, send_log_id=None)`
+Send a previously created draft (the approval step) and mark it sent in the log.
+
+---
+
+### State, safety, dedup
+
+#### `enqueue_send(...)` 
+Queue an application for throttled, randomly-spaced sending instead of sending
+now. Returns `queue_item_id` and the scheduled `due_at`.
+
+#### `process_due_sends(limit=25)`
+Release due queued items, honoring the per-hour rate limit and optional send
+window. Call on a schedule (e.g. a Cowork scheduled task). Never bursts.
+
+#### `process_bounces()`
+Scan recent delivery-failure notifications and mark matching applications as
+`bounced`.
+
+#### `check_duplicate(company="", role="", email="")`
+Check whether you've already applied before composing. Returns
+`already_applied` + matching prior sends.
+
+#### `list_applications(status="")`
+The application tracker: every send/draft with status, company, role,
+attachment, reply classification, and follow-up count. Optional status filter.
+
+---
+
+### Composition
+
+#### `render_template(template_id, variables)`
+Render a subject/body template with `{{variables}}` (`company`, `role`,
+`my_name`, `hook`, ...). Built-ins: `application`, `application_short`,
+`followup`.
+```python
+render_template("application", {"company": "Acme", "role": "Backend Intern",
+                                "my_name": "Yug", "hook": "I love distributed systems."})
+```
+
+#### `list_templates()` / `add_template(template_id, subject, body)`
+List available templates / create a custom one (persisted to
+`data/templates.json`).
+
+#### `extract_application_target(text)`
+Parse a pasted LinkedIn post / JD and extract the application email, company,
+role, any required subject line, and stated requirements ("include your GitHub").
+```python
+extract_application_target("We're hiring! Email careers@acme.com with subject "
+                           "'Application - SRE' and include your GitHub.")
+```
+
+#### `get_signature()`
+Return the configured signature (auto-appended to composed emails). Configure it
+via env: `INBOXAI_MY_NAME`, `INBOXAI_MY_EMAIL`, `INBOXAI_MY_PHONE`,
+`INBOXAI_MY_PORTFOLIO`, `INBOXAI_MY_GITHUB`.
+
+---
+
+### Inbox intelligence (job-application aware)
+
+#### `search_email(query, max_results=25)`
+Find threads by sender / company / keyword (raw Gmail query).
+
+#### `triage_replies(query="newer_than:14d in:inbox", max_results=25)`
+Classify recent replies into `interview | rejection | request_more_info |
+recruiter_outreach | auto_ack | other`, link each to its application in the send
+log, and surface the actionable ones.
+
+#### `process_followups(dry_run=False)`
+Send ONE polite, in-thread follow-up per application with no reply after the
+configured number of days (capped). Never nudges after a reply. Use
+`dry_run=True` to preview.
+
+## 🔁 End-to-end dry-run walkthrough
+
+A full "apply with resume → log → reply classification → follow-up" path, no
+real email sent. (See README "End-to-end dry-run walkthrough" for the runnable
+version.)
+
+```text
+1. extract_application_target("...Email careers@acme.com, subject 'Application - SRE', include GitHub...")
+   -> { email: "careers@acme.com", subject_requirement: "Application - SRE", must_include: ["GitHub"] }
+
+2. check_duplicate(company="Acme", role="SRE")            -> { already_applied: false }
+
+3. render_template("application", {company:"Acme", role:"SRE", my_name:"Yug", hook:"..."})
+   -> { subject: "Application - SRE at Acme", body_text: "..." }
+
+4. create_draft(to=["careers@acme.com"], subject="Application - SRE",
+                body_text="...", attachments=["/abs/resume.pdf"],
+                company="Acme", role="SRE", dry_run=true)
+   -> { status: "dry_run", preview: "To: careers@acme.com\nSubject: ...\n\n<body+signature>" }
+
+5. create_draft(... dry_run=false)  -> { status: "draft_created", draft_id, send_log_id }
+6. send_draft(draft_id, send_log_id) -> { status: "sent", message_id }
+7. list_applications()               -> shows Acme/SRE as 'sent'
+8. triage_replies()                  -> links the reply, marks it 'interview'
+9. process_followups(dry_run=true)   -> previews a nudge only for un-replied, stale apps
+```
+
+## ⚙️ Configuration (env vars)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `INBOXAI_MY_NAME` / `_EMAIL` / `_PHONE` / `_PORTFOLIO` / `_GITHUB` | empty | Signature fields |
+| `INBOXAI_MAX_SENDS_PER_HOUR` | 8 | Queue rate limit |
+| `INBOXAI_MIN_SPACING_SECONDS` / `_MAX_SPACING_SECONDS` | 120 / 600 | Randomized spacing |
+| `INBOXAI_SEND_WINDOW_START` / `_END` | unset | Optional send-window hours (local) |
+| `INBOXAI_FOLLOWUP_AFTER_DAYS` | 5 | Days before a follow-up |
+| `INBOXAI_MAX_FOLLOWUPS` | 1 | Max nudges per application |
+| `INBOXAI_DATA_DIR` | `./data` | SQLite + templates location (gitignored) |
+
+## 📋 Requirements
+
+- `credentials.json` in project root (Gmail OAuth desktop client)
+- `GOOGLE_API_KEY` in `.env` (Google AI Studio key for Gemini)
+- `uv sync` to install dependencies
+
+## 🔒 Security
+
+- All persistent data lives in the gitignored `data/` dir; no secrets committed.
+- Only classification/summarization/extraction use the external Gemini API.
+- Sending defaults to drafts; nothing sends without an explicit send call.
+
+## 🔗 Related
+
+- [README.md](./README.md) — full project documentation
+- [SETUP.md](./SETUP.md) — installation & OAuth setup
+- [MCP Official Docs](https://modelcontextprotocol.io/)

@@ -9,25 +9,25 @@ I have successfully created a complete, working Python project named "InboxAI" t
 ```
 InboxAI/
 ├── src/
-│   ├── __init__.py              # Package initialization
-│   ├── main.py                  # CLI interface and main entry point
-│   ├── graph.py                 # LangGraph workflow definition
-│   └── tools/
-│       ├── __init__.py          # Tools package initialization
-│       ├── gmail.py             # Gmail API client and Email class
-│       ├── summarise_email.py   # Email summarization functions
-│       └── reply_email.py       # Email reply generation and sending
-├── tests/
-│   └── test_graph.py            # Comprehensive test suite
-├── pyproject.toml               # Modern Python project configuration
-├── requirements.txt             # Legacy requirements
-├── setup.py                     # Setup script for development
+│   └── inboxai/                 # Importable package (src-layout)
+│       ├── __init__.py          # Package initialization
+│       ├── main.py              # CLI interface (console script: inboxai)
+│       ├── mcp_server.py        # FastMCP server (console script: inboxai-mcp)
+│       ├── graph.py             # LangGraph workflow definition
+│       └── tools/
+│           ├── __init__.py      # Tools package initialization
+│           ├── gmail.py         # Gmail client: read/compose/drafts/attachments
+│           ├── summarise_email.py # Email summarization functions
+│           └── reply_email.py   # Email reply generation and sending
+├── tests/                       # Pytest suite (Gmail + LLM fully mocked)
+├── data/                        # Local runtime data (gitignored)
+├── pyproject.toml               # Project config, console scripts, tool config
+├── setup.cfg                    # flake8 configuration
 ├── Makefile                     # Development commands
 ├── README.md                    # Comprehensive documentation
 ├── SETUP.md                     # Quick setup guide
-├── examples.py                  # Usage examples
+├── MCP_GUIDE.md                 # MCP tool reference with example calls
 ├── credentials_template.json    # OAuth template
-├── .env                         # Environment configuration
 ├── .gitignore                   # Git ignore rules
 └── uv.lock                      # UV lockfile
 ```
@@ -126,7 +126,7 @@ Fetch Emails → Classify → Summarize Informative
 
 2. **SETUP.md**: Quick setup guide for new users
 
-3. **examples.py**: Working code examples
+3. **MCP_GUIDE.md**: Every MCP tool documented with example calls
 
 4. **Inline Documentation**:
    - Docstrings for all functions and classes
@@ -186,7 +186,7 @@ The InboxAI project is:
 
 The application successfully:
 
-1. Fetches emails from Gmail (with fallback to demo data)
+1. Fetches emails from Gmail (real credentials required — there is no demo/mock fallback)
 2. Processes them through the LangGraph workflow
 3. Provides formatted output with email categorization
 4. Handles errors gracefully

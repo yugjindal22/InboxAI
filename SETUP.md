@@ -70,12 +70,12 @@ LOG_LEVEL=INFO
 
 ```bash
 # Test the CLI
-uv run python src/main.py --help
+uv run inboxai --help
 
-# Test with demo data (will use mock emails if no credentials)
-uv run python src/main.py --time 24h
+# Process your inbox (requires valid Gmail credentials — there is no demo/mock fallback)
+uv run inboxai --time 24h
 
-# Run tests
+# Run tests (fully mocked — no Gmail credentials or network required)
 uv run pytest tests/ -v
 ```
 
@@ -83,13 +83,13 @@ uv run pytest tests/ -v
 
 ```bash
 # Basic usage - process last 24 hours
-uv run python src/main.py
+uv run inboxai
 
 # Interactive mode
-uv run python src/main.py --interactive
+uv run inboxai --interactive
 
 # Process last 7 days
-uv run python src/main.py --time 7d
+uv run inboxai --time 7d
 ```
 
 ## Troubleshooting 🔧
@@ -118,20 +118,27 @@ uv add google-api-python-client google-auth-oauthlib
 - Try a longer time window: `--time 7d`
 - Verify Gmail API is enabled in Google Cloud Console
 
+**"Re-authorization required" / consent screen reopens**
+
+- InboxAI now requests the `gmail.compose` scope (for `send_email` and drafts)
+  in addition to read/send/modify. The first run after upgrading detects that
+  your existing `token.json` lacks the new scope and re-opens the OAuth consent
+  flow automatically. Approve it once; the refreshed token is saved and reused.
+
 ### Getting Help
 
 1. Check the main [README.md](./README.md) for detailed documentation
-2. Run `uv run python src/main.py --help` for CLI options
-3. Try `uv run python examples.py` for usage examples
+2. Run `uv run inboxai --help` for CLI options
+3. See [MCP_GUIDE.md](./MCP_GUIDE.md) for every MCP tool with example calls
 
 ## Next Steps 🎯
 
 Once setup is complete:
 
-1. **Explore Interactive Mode**: `uv run python src/main.py --interactive`
+1. **Explore Interactive Mode**: `uv run inboxai --interactive`
 2. **Try Reply Features**: Use `--reply` and `--suggestions` options
-3. **Customize**: Edit `src/graph.py` to add custom email categories
-4. **Integrate**: Use the MCP functions in your AI assistant workflows
+3. **Customize**: Edit `src/inboxai/graph.py` to add custom email categories
+4. **Integrate**: Use the MCP tools in your AI assistant workflows (see [MCP_GUIDE.md](./MCP_GUIDE.md))
 
 ## Security Notes 🔒
 
